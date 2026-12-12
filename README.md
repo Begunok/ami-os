@@ -58,6 +58,8 @@ for this VM target. Ami Desktop uses KDE Plasma. Third-party components keep the
 
 ## Project links
 
+- [Maintainer handoff: current status and next steps](HANDOFF.md)
+
 - [Roadmap and release gates to 2.0](docs/ROADMAP-2.md) (Russian)
 - [Test procedures](docs/TESTING.md) and [hardware support notes](docs/HARDWARE.md) (Russian)
 - [Isolated Secure Boot lab](docs/SECURE-BOOT.md) (Russian; experimental)
