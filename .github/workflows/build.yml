@@ -30,6 +30,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
           iso="dist/ami-os-$(cat VERSION)-${EDITION}-x86_64.iso"
+          export AMI_SMOKE_LOG_DIR="$RUNNER_TEMP/ami-smoke"
           ./scripts/smoke "$iso" "$EDITION" bios
           ./scripts/smoke "$iso" "$EDITION" uefi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -39,9 +40,17 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: failure()
+        with:
+          name: boot-diagnostics-${{ matrix.edition }}
+          path: ${{ runner.temp }}/ami-smoke/
+          if-no-files-found: ignore
+          retention-days: 7
   secure-boot-lab:
     name: Experimental Secure Boot lab (Server)
     needs: edition
+    if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

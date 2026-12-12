@@ -5,21 +5,25 @@ description="Ami OS Live startup checks"
 depend() {
     after bootmisc dbus sddm nftables networking
 }
+check_failed() {
+    printf '\nAMI_SMOKE_FAIL edition=%s check=%s\n' "$AMI_EDITION" "$1" > /dev/ttyS0
+    return 1
+}
 start() {
     # Marks only a successful boot and selected profile checks, not a full hardware test.
     [ -c /dev/ttyS0 ] || return 0
     . /etc/ami-release
-    [ "$(uname -m)" = x86_64 ] || return 1
-    [ "$(findmnt -n -o FSTYPE /)" = overlay ] || return 1
+    [ "$(uname -m)" = x86_64 ] || { check_failed architecture; return 1; }
+    [ "$(findmnt -n -o FSTYPE /)" = overlay ] || { check_failed live-overlay; return 1; }
     ! apk info -e openssh-server >/dev/null 2>&1 || return 1
     ! apk info -e dropbear >/dev/null 2>&1 || return 1
-    rc-service localmount status >/dev/null 2>&1 || return 1
-    rc-service networking status >/dev/null 2>&1 || return 1
+    rc-service localmount status >/dev/null 2>&1 || { check_failed localmount; return 1; }
+    rc-service networking status >/dev/null 2>&1 || { check_failed networking; return 1; }
     /usr/local/bin/ami-hardware --self-test >/dev/null || return 1
     case "$AMI_EDITION" in
       basic|business)
         [ -x /usr/bin/plasmashell ] && [ -x /usr/bin/kwin_wayland ] || return 1
-        rc-service sddm status >/dev/null 2>&1 || return 1
+        rc-service sddm status >/dev/null 2>&1 || { check_failed sddm; return 1; }
         i=0
         while [ "$i" -lt 150 ]; do
             if pgrep -u ami -x plasmashell >/dev/null && pgrep -u ami -x kwin_wayland >/dev/null; then
@@ -28,7 +32,7 @@ start() {
             i=$((i+1))
             sleep 1
         done
-        [ "$i" -lt 150 ] || return 1
+        [ "$i" -lt 150 ] || { check_failed plasma-session-timeout; return 1; }
         ;;
       server)
         [ ! -x /usr/bin/plasmashell ] || return 1
@@ -36,7 +40,7 @@ start() {
       *) return 1 ;;
     esac
     if [ "$AMI_EDITION" = business ]; then
-        /usr/local/sbin/ami-business-check || return 1
+        /usr/local/sbin/ami-business-check || { check_failed business-firewall; return 1; }
     fi
     printf '\nAMI_BOOT_OK edition=%s version=%s\n' "$AMI_EDITION" "$AMI_VERSION" > /dev/ttyS0
 }

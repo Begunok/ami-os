@@ -53,3 +53,13 @@ for service in dbus pipewire wireplumber pipewire-pulse; do
 done
 chown -R ami:"$(id -gn ami)" /home/ami/.config/rc
 chown ami:"$(id -gn ami)" /home/ami/.config
+# Alpine waits for the greeter account's runtime directory after starting SDDM.
+# Our Live autologin never starts that greeter: wait for the ami session instead.
+upstream_wait='ewaitfile 2 /run/user/$(id -u sddm)'
+if ! grep -Fq "$upstream_wait" /etc/init.d/sddm; then
+    echo 'Ami: upstream SDDM start_post changed; review the autologin integration' >&2
+    exit 1
+fi
+sed -i 's|ewaitfile 2 /run/user/$(id -u sddm)|ewaitfile 60 /run/user/$(id -u ami)|' /etc/init.d/sddm
+grep -Fq 'ewaitfile 60 /run/user/$(id -u ami)' /etc/init.d/sddm
+printf '\n%s\n' 'rc_need="${rc_need:-} dbus localmount elogind"' >> /etc/conf.d/sddm

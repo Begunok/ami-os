@@ -11,7 +11,9 @@ edition=$2
 case "$edition" in basic|server|business) ;; *) exit 2 ;; esac
 firmware=${3:-bios}
 [[ -s "$iso" ]] || { echo 'ISO not found or empty' >&2; exit 1; }
-log=$(mktemp "${TMPDIR:-/tmp}/ami-smoke.XXXXXXXX")
+logdir=${AMI_SMOKE_LOG_DIR:-${TMPDIR:-/tmp}}
+mkdir -p -- "$logdir"
+log=$(mktemp "$logdir/ami-smoke.XXXXXXXX")
 qemu=${QEMU_SYSTEM:-qemu-system-x86_64}
 args=(-machine q35 -cpu max -m 4096 -smp 2 -boot d -cdrom "$iso" -display none -vga virtio
       -nic "user,restrict=on,model=virtio-net-pci" -serial "file:$log" -monitor none -no-reboot)
@@ -34,6 +36,7 @@ for (( i=0; i<seconds; i++ )); do
     if grep -Fq "$needle" "$log"; then
         printf 'PASS %s (%s): %s\n' "$edition" "$firmware" "$log"; exit 0
     fi
+    if grep -Fq "AMI_SMOKE_FAIL edition=$edition " "$log"; then break; fi
     kill -0 "$pid" 2>/dev/null || break
     sleep 1
 done

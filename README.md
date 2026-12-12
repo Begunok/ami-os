@@ -2,7 +2,7 @@
 
 ![Amiport](assets/amiport/wordmark.svg)
 
-**Один Linux. Три издания.** Ami OS 0.3.0-alpha.2 от Amiport — независимый открытый проект
+**Один Linux. Три издания.** Ami OS 0.3.0-alpha.3 от Amiport — независимый открытый проект
 на базе Alpine Linux 3.25 для Intel/AMD x86-64. Это ранние образы для виртуальной
 машины, не готовая замена установленной системе.
 
@@ -52,3 +52,6 @@ apk add bash alpine-keys grub grub-bios grub-efi xorriso squashfs-tools mtools
 [Дизайн-система Amiport](docs/DESIGN.md) · [Проверки](docs/TESTING.md) ·
 [Процессоры и оборудование](docs/HARDWARE.md) ·
 [Лицензии и исходники](COPYING.md)
+
+[Критерии выхода 2.0](docs/ROADMAP-2.md) · [Проект установщика](docs/INSTALLER-SPEC.md) ·
+[Проект подписанных обновлений](docs/UPDATE-TRUST-SPEC.md)
