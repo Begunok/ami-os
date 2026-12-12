@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -Eeuo pipefail
+
+if (( $# < 2 || $# > 3 )); then
+    echo "Usage: $0 ISO {basic|server|business} [bios|uefi]" >&2
+    exit 2
+fi
+iso=$(realpath -- "$1")
+edition=$2
+case "$edition" in basic|server|business) ;; *) exit 2 ;; esac
+firmware=${3:-bios}
+[[ -s "$iso" ]] || { echo 'ISO not found or empty' >&2; exit 1; }
+log=$(mktemp "${TMPDIR:-/tmp}/ami-smoke.XXXXXXXX")
+qemu=${QEMU_SYSTEM:-qemu-system-x86_64}
+args=(-machine q35 -m 2560 -smp 2 -boot d -cdrom "$iso" -display none
+      -nic none -serial "file:$log" -monitor none -no-reboot)
+case "$firmware" in
+    bios) ;;
+    uefi) args+=(-drive "if=pflash,format=raw,readonly=on,file=${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}") ;;
+    *) exit 2 ;;
+esac
+"$qemu" "${args[@]}" &
+pid=$!
+# shellcheck disable=SC2317
+cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+needle="AMI_BOOT_OK edition=$edition version="
+seconds=${AMI_SMOKE_TIMEOUT:-300}
+[[ "$seconds" =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
+for (( i=0; i<seconds; i++ )); do
+    if grep -Fq "$needle" "$log"; then
+        printf 'PASS %s (%s): %s\n' "$edition" "$firmware" "$log"; exit 0
+    fi
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+done
+tail -n 120 "$log" >&2
+printf 'FAIL %s (%s). Serial log: %s\n' "$edition" "$firmware" "$log" >&2
+exit 1

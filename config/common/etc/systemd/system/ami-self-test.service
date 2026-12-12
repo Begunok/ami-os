@@ -1,0 +1,13 @@
+[Unit]
+Description=Ami OS automatic VM boot smoke test
+ConditionKernelCommandLine=boot=live
+After=live-config.service lightdm.service nftables.service apparmor.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/ami/self-test
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

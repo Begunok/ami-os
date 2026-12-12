@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+systemctl enable nftables.service
+systemctl mask ssh.service ssh.socket sshd.service
+if dpkg-query -W -f='${db:Status-Status}\n' openssh-server 2>/dev/null | grep -qx installed; then
+    echo 'Business must not ship openssh-server' >&2
+    exit 1
+fi

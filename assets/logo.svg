@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="344" height="96" viewBox="0 0 344 96" role="img" aria-labelledby="name desc">
+  <title id="name">Ami OS</title>
+  <desc id="desc">A mint arc and a coral dot form a stylised A beside the Ami OS wordmark on midnight blue.</desc>
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <rect x="1" y="1" width="342" height="94" rx="22" fill="#101D39" stroke="#304261" stroke-width="2"/>
+  <g fill="none" stroke="#65E8CE" stroke-width="12" stroke-linecap="round">
+    <path d="M22 69 40 29Q47 14 54 29L72 69"/>
+  </g>
+  <circle cx="47" cy="61" r="7" fill="#FF9479"/>
+  <g fill="none" stroke="#F5F8FF" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <!-- A -->
+    <path d="M100 69 116 28Q118 23 120 28L136 69M106 56H130"/>
+    <!-- m -->
+    <path d="M148 69V41M148 52C148 36 169 34 169 51V69M169 52C169 36 190 34 190 51V69"/>
+    <!-- i -->
+    <path d="M204 41V69"/>
+    <!-- O and S -->
+    <rect x="232" y="26" width="36" height="44" rx="18"/>
+    <path d="M310 31C302 22 281 24 281 36 281 50 311 44 311 58 311 73 288 73 279 64"/>
+  </g>
+  <circle cx="204" cy="27" r="4.8" fill="#65E8CE"/>
+</svg>

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -Eeuo pipefail
+
+usage() {
+    printf 'Usage: %s {basic|server|business} [--prepare]\n' "${0##*/}"
+    printf 'Use --prepare to generate a live-build config without building an ISO.\n'
+}
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
+if (( $# < 1 || $# > 2 )); then usage >&2; exit 2; fi
+edition=$1
+case "$edition" in
+    basic) label=Basic ;;
+    server) label=Server ;;
+    business) label=Business ;;
+    *) usage >&2; exit 2 ;;
+esac
+mode=${2:-build}
+case "$mode" in build|--prepare) ;; *) usage >&2; exit 2 ;; esac
+project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+version=$(<"$project/VERSION")
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || {
+    echo 'Invalid VERSION' >&2; exit 1;
+}
+command -v lb >/dev/null || { echo 'Install the Debian live-build package.' >&2; exit 1; }
+if [[ "$mode" == build ]]; then
+    (( EUID == 0 )) || { echo "Run on an isolated Debian 13 builder: sudo ./scripts/build $edition" >&2; exit 1; }
+    [[ "$(dpkg --print-architecture)" == amd64 ]] || { echo 'An amd64 build host is required.' >&2; exit 1; }
+fi
+
+mkdir -p "$project/build"
+work=$(mktemp -d "$project/build/${edition}.XXXXXXXX")
+out="$project/dist"
+cd -- "$work"
+printf 'Build workspace: %s\n' "$work"
+boot="boot=live components username=ami hostname=ami-$edition locales=ru_RU.UTF-8 keyboard-layouts=us,ru console=ttyS0,115200n8 console=tty0"
+if [[ "$edition" == business ]]; then
+    boot+=" live-config.noroot live-config.nottyautologin"
+fi
+
+lb config --ignore-system-defaults \
+    --mode debian --distribution trixie --architectures amd64 \
+    --binary-images iso-hybrid --bootloaders 'grub-pc grub-efi' \
+    --linux-flavours amd64 --linux-packages linux-image \
+    --archive-areas main --parent-archive-areas main \
+    --mirror-bootstrap https://deb.debian.org/debian/ \
+    --mirror-chroot-security https://security.debian.org/debian-security/ \
+    --mirror-binary https://deb.debian.org/debian/ \
+    --mirror-binary-security https://security.debian.org/debian-security/ \
+    --firmware-binary false --firmware-chroot false \
+    --debian-installer none --uefi-secure-boot disable \
+    --iso-application "Ami OS $label $version" --iso-volume "AMI_OS_${edition^^}" \
+    --iso-publisher 'Ami OS project' --bootappend-live "$boot" | tee config.log
+
+mkdir -p config/package-lists config/includes.chroot config/hooks/live
+cp "$project/profiles/common.list" config/package-lists/00-common.list.chroot
+cp -a "$project/config/common/." config/includes.chroot/
+if [[ "$edition" == business ]]; then
+    cp "$project/profiles/basic/packages.list" config/package-lists/10-desktop.list.chroot
+fi
+profile="$project/profiles/$edition"
+cp "$profile/packages.list" config/package-lists/20-edition.list.chroot
+if [[ -d "$profile/rootfs" ]]; then cp -a "$profile/rootfs/." config/includes.chroot/; fi
+if [[ -d "$profile/hooks" ]]; then cp -a "$profile/hooks/." config/hooks/live/; fi
+
+mkdir -p config/includes.chroot/etc config/includes.chroot/usr/lib
+printf 'AMI_VERSION=%s\nAMI_EDITION=%s\n' "$version" "$edition" > config/includes.chroot/etc/ami-release
+cat > config/includes.chroot/usr/lib/os-release <<META
+NAME="Ami OS"
+PRETTY_NAME="Ami OS $label $version"
+ID=amios
+ID_LIKE=debian
+VERSION_ID="$version"
+VERSION_CODENAME=trixie
+META
+printf 'Ami OS %s %s (Live; Debian 13, Linux)\n' "$label" "$version" > config/includes.chroot/etc/issue
+if [[ "$mode" == --prepare ]]; then
+    printf 'Configuration prepared: %s\n' "$work"
+    exit 0
+fi
+
+if ! lb build 2>&1 | tee build.log; then
+    echo "Build failed; see $work/build.log" >&2
+    exit 1
+fi
+iso=live-image-amd64.hybrid.iso
+[[ -s "$iso" && -s live-image-amd64.packages ]] || {
+    echo 'Expected ISO and package manifest were not produced.' >&2; exit 1;
+}
+stem="ami-os-$version-$edition-amd64"
+install -d "$out"
+install -m 0644 "$iso" "$out/$stem.iso"
+install -m 0644 live-image-amd64.packages "$out/$stem.packages.txt"
+(
+    cd -- "$out"
+    sha256sum "$stem.iso" "$stem.packages.txt" > "$stem.SHA256SUMS"
+)
+printf 'ISO ready: %s\n' "$out/$stem.iso"

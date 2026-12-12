@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+bash -n scripts/build
+bash -n scripts/smoke
+sh -n config/common/usr/local/lib/ami/self-test
+sh -n profiles/business/hooks/0900-ami-business.hook.chroot
+for e in basic server business; do
+    [[ -s "profiles/$e/packages.list" ]]
+done
+if grep -xq 'openssh-server' profiles/common.list profiles/*/packages.list; then exit 1; fi
+test "$(readlink config/common/etc/systemd/system/multi-user.target.wants/ami-self-test.service)" = ../ami-self-test.service
+if scripts/build invalid --prepare 2>/dev/null; then
+    echo 'Invalid edition erroneously accepted' >&2
+    exit 1
+fi
+if command -v lb >/dev/null; then
+    for e in basic server business; do scripts/build "$e" --prepare; done
+fi
+printf 'Source checks: PASS\n'

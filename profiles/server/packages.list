@@ -1,0 +1,6 @@
+network-manager
+curl
+htop
+nftables
+openssh-client
+python3
