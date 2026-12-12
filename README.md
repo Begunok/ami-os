@@ -3,7 +3,7 @@
 ![Amiport](assets/amiport/wordmark.svg)
 
 **One Linux system. Three editions.** Ami OS is an open-source operating system
-project by Amiport. The current development line is **0.3.0-alpha.3**. It
+project by Amiport. The current development line is **0.3.0-alpha.4**. It
 uses Alpine Linux 3.25 and targets Intel and AMD x86-64 virtual machines.
 
 [![View builds](assets/readme/builds.svg)](https://github.com/kittkanev/ami-os/actions/workflows/build.yml)
@@ -15,9 +15,9 @@ uses Alpine Linux 3.25 and targets Intel and AMD x86-64 virtual machines.
 
 | Edition | Designed for |
 |---|---|
-| **Basic** | A KDE Plasma desktop with Amiport Graphite, a browser, a file manager, and everyday applications. |
+| **Basic** | Ami Desktop with Amiport Graphite, a browser, a file manager, and everyday applications. |
 | **Server** | A console-only system. The Live image has no SSH server or externally reachable services by default. |
-| **Business** | The same KDE Plasma desktop, with stricter inbound firewall settings and an unprivileged Live user. Not audited or certified for production use. |
+| **Business** | The same Ami Desktop, with stricter inbound firewall settings and an unprivileged Live user. Not audited or certified for production use. |
 
 **Ami Carry** is an experimental helper for Basic and Business. Before you shut
 down a Live session, it counts files in common folders so you know what to copy.
@@ -54,7 +54,7 @@ apk add bash alpine-keys grub grub-bios grub-efi xorriso squashfs-tools mtools
 
 The build writes the ISO, checksum, and package list to `dist/`. The images
 use Alpine's signed repositories and omit the Linux binary firmware bundle
-for this VM target. Third-party components keep their own licenses and credits.
+for this VM target. Ami Desktop uses KDE Plasma. Third-party components keep their own licenses and credits.
 
 ## Project links
 

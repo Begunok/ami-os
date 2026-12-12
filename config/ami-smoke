@@ -20,9 +20,13 @@ start() {
     rc-service localmount status >/dev/null 2>&1 || { check_failed localmount; return 1; }
     rc-service networking status >/dev/null 2>&1 || { check_failed networking; return 1; }
     /usr/local/bin/ami-hardware --self-test >/dev/null || return 1
+    grep -Fq 'Welcome to Ami OS.' /etc/motd || { check_failed console-brand; return 1; }
     case "$AMI_EDITION" in
       basic|business)
         [ -x /usr/bin/plasmashell ] && [ -x /usr/bin/kwin_wayland ] || return 1
+        grep -Fxq 'Name=Ami Desktop' /usr/local/share/ami/wayland-sessions/plasma.desktop ||
+            { check_failed session-brand; return 1; }
+        test -s /usr/share/doc/ami-os/about.html || { check_failed about-credits; return 1; }
         rc-service sddm status >/dev/null 2>&1 || { check_failed sddm; return 1; }
         i=0
         while [ "$i" -lt 150 ]; do

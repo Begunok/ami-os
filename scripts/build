@@ -75,6 +75,8 @@ LOGIN
 sed -i '/^tty1:/c\tty1::respawn:/sbin/getty -n -l /usr/local/bin/ami-console 38400 tty1' "$root/etc/inittab"
 printf 'ami-%s\n' "$edition" > "$root/etc/hostname"
 printf 'Ami OS %s %s\n\n' "$label" "$version" > "$root/etc/issue"
+install -m 0644 "$project/config/ami-motd" "$root/etc/motd"
+install -Dm 0644 "$project/assets/amiport/mark.svg" "$root/usr/share/icons/hicolor/scalable/apps/ami-os.svg"
 printf 'AMI_VERSION=%s\nAMI_EDITION=%s\n' "$version" "$edition" > "$root/etc/ami-release"
 rm -f "$root/etc/os-release"
 cat > "$root/usr/lib/os-release" <<META
@@ -82,6 +84,8 @@ NAME="Ami OS"
 PRETTY_NAME="Ami OS $label $version"
 ID=amios
 ID_LIKE=alpine
+LOGO=ami-os
+HOME_URL="https://github.com/kittkanev/ami-os"
 VERSION_ID="$version"
 META
 ln -s ../usr/lib/os-release "$root/etc/os-release"
@@ -96,6 +100,9 @@ for p in "${profiles[@]}"; do
 done
 if [[ "$edition" != server ]]; then
     cp -R -P "$project/profiles/branding/rootfs/." "$root/"
+    install -d "$root/usr/local/share/ami/wayland-sessions"
+    "$project/config/ami-session-name" "$root/usr/share/wayland-sessions/plasma.desktop" > "$work/ami-session.desktop"
+    install -m 0644 "$work/ami-session.desktop" "$root/usr/local/share/ami/wayland-sessions/plasma.desktop"
     install -m 0755 "$project/labs/ami-feature/ami-carry" "$root/usr/local/bin/ami-carry"
     install -Dm 0644 "$project/labs/ami-feature/ami-carry.desktop" "$root/usr/share/applications/ami-carry.desktop"
 fi

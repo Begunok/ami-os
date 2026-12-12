@@ -6,6 +6,25 @@ bash -n scripts/build
 bash -n scripts/smoke
 sh -n config/live-init
 sh -n config/ami-smoke
+sh -n config/ami-session-name
+fixture=$(mktemp -d)
+trap 'rm -rf -- "$fixture"' EXIT
+cat > "$fixture/upstream.desktop" <<'DESKTOP'
+[Desktop Entry]
+Name=Plasma
+Name[ru]=Плазма
+Comment=Plasma session
+Exec=/usr/bin/startplasma-wayland
+TryExec=/usr/bin/startplasma-wayland
+DesktopNames=KDE
+DESKTOP
+./config/ami-session-name "$fixture/upstream.desktop" > "$fixture/brand.desktop"
+grep -Fxq 'Name=Ami Desktop' "$fixture/brand.desktop"
+if grep -q '^Name\[' "$fixture/brand.desktop"; then exit 1; fi
+diff -u <(grep -E '^(Exec|TryExec|DesktopNames)=' "$fixture/upstream.desktop") \
+    <(grep -E '^(Exec|TryExec|DesktopNames)=' "$fixture/brand.desktop")
+grep -Fxq 'SessionDir=/usr/local/share/ami/wayland-sessions' profiles/basic/rootfs/etc/sddm.conf.d/60-ami-live.conf
+
 sh -n profiles/branding/rootfs/usr/local/lib/ami/plasma-brand
 sh -n scripts/ami-hardware
 ./scripts/ami-hardware --self-test

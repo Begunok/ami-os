@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Produce a branded session descriptor without changing the upstream commands,
+# protocol, XDG desktop names, or package-owned descriptor.
+set -eu
+[ "$#" -eq 1 ] || { echo 'Usage: ami-session-name input.desktop' >&2; exit 2; }
+[ -f "$1" ] && [ -r "$1" ] || exit 1
+awk '
+  /^\[Desktop Entry\]$/ {
+    entry=1; found=1; print
+    print "Name=Ami Desktop"
+    print "Comment=Start the Ami OS desktop"
+    print "Comment[ru]=Запустить рабочий стол Ami OS"
+    next
+  }
+  /^\[/ {entry=0}
+  entry && /^(Name|Comment)(\[[^]]+\])?=/ {next}
+  {print}
+  END {if (!found) exit 1}
+' "$1"

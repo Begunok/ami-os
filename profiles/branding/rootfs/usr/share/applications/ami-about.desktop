@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=About Ami OS
+Name[ru]=Об Ami OS
+Comment=Project information and open-source components
+Comment[ru]=О проекте и компонентах с открытым исходным кодом
+Exec=xdg-open /usr/share/doc/ami-os/about.html
+Icon=ami-os
+Terminal=false
+Categories=System;Documentation;
