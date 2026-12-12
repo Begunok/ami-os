@@ -2,56 +2,68 @@
 
 ![Amiport](assets/amiport/wordmark.svg)
 
-**Один Linux. Три издания.** Ami OS 0.3.0-alpha.3 от Amiport — независимый открытый проект
-на базе Alpine Linux 3.25 для Intel/AMD x86-64. Это ранние образы для виртуальной
-машины, не готовая замена установленной системе.
+**One Linux system. Three editions.** Ami OS is an open-source operating system
+project by Amiport. The current development line is **0.3.0-alpha.3**. It
+uses Alpine Linux 3.25 and targets Intel and AMD x86-64 virtual machines.
 
-| Издание | Для чего |
+[![View builds](assets/readme/builds.svg)](https://github.com/kittkanev/ami-os/actions/workflows/build.yml)
+[![Roadmap to 2.0](assets/readme/roadmap.svg)](docs/ROADMAP-2.md)
+[![Report an issue](assets/readme/report.svg)](https://github.com/kittkanev/ami-os/issues/new)
+[![Design system](assets/readme/design.svg)](docs/DESIGN.md)
+
+## Editions
+
+| Edition | Designed for |
 |---|---|
-| Basic | Рабочий стол KDE Plasma с оформлением Amiport Graphite, браузер и приложения для обычных задач. |
-| Server | Консоль без графики и без доступных извне служб по умолчанию. |
-| Business | Тот же рабочий стол, правила межсетевого экрана и никаких прав администратора у пользователя Live. |
+| **Basic** | A KDE Plasma desktop with Amiport Graphite, a browser, a file manager, and everyday applications. |
+| **Server** | A console-only system. The Live image has no SSH server or externally reachable services by default. |
+| **Business** | The same KDE Plasma desktop, with stricter inbound firewall settings and an unprivileged Live user. Not audited or certified for production use. |
 
-Меню запуска, консоль, фон рабочего стола и приветствие оформлены под **Ami OS**.
-В основе нет пакетов Debian, APT или обновлений Debian. В документации и лицензиях
-сохраняются честные сведения об Alpine и других исходных компонентах.
-Образы для VM не включают набор двоичных прошивок Linux.
+**Ami Carry** is an experimental helper for Basic and Business. Before you shut
+down a Live session, it counts files in common folders so you know what to copy.
+It runs locally and neither copies nor backs up files. [How Ami Carry works](labs/ami-feature/README.md).
 
-## Ami Carry (эксперимент)
+## Try a test image
 
-Перед выключением Basic или Business откройте **Ami Carry** в меню приложений.
-Он локально считает файлы в привычных папках, чтобы напомнить, что Live-сеанс
-временный. Он не загружает, не копирует и не удаляет файлы. Ничего не
-заменяет резервную копию. [Как это работает](labs/ami-feature/README.md).
+1. Open [GitHub Actions](https://github.com/kittkanev/ami-os/actions/workflows/build.yml)
+   and choose a run for the version you want. An edition's ZIP appears under
+   **Artifacts** only after that edition passes its BIOS and UEFI boot checks.
+   You may need to sign in to GitHub. Artifacts are temporary.
+2. Extract the ZIP, verify the ISO checksum against the included `SHA256SUMS`
+   file, and attach the ISO to an empty 64-bit virtual machine in VirtualBox or QEMU.
+   Start with 4 GB of RAM. Do not attach your physical drives or shared folders.
+3. Basic and Business open a temporary desktop; Server opens a console.
+   Changes are lost when you shut down. These images do not install Ami OS
+   or preserve data across reboots.
 
-## Как попробовать
+Do not turn off Secure Boot on your main computer to try this alpha.
+A UEFI boot test is not a Secure Boot test. The separate Secure Boot lab
+does not sign the standard ISO or establish support on physical hardware.
 
-1. Откройте [Actions](https://github.com/kittkanev/ami-os/actions) и свежий запуск
-   **Build and boot Ami OS (Alpine)**. После успешной проверки скачайте архив
-   нужного издания из Artifacts и извлеките ISO. Ищите сборку 0.3 или новее: прежние ISO не содержат Plasma.
-2. Создайте пустую 64-битную виртуальную машину в VirtualBox или QEMU и подключите
-   ISO. Для начала выделите 4 ГБ RAM; не подключайте настоящий диск или папки.
-   При необходимости для сети используйте NAT. Не отключайте Secure Boot на
-   основном компьютере: пробуйте только в безопасной виртуальной среде.
-3. Basic и Business открывают временный графический сеанс, Server — консоль.
-   Все изменения теряются при выключении. В Live нет пользовательских паролей,
-   SSH-сервера и функции установки на диск. Ни одно издание не рассчитано на
-   публичное развёртывание или рабочие данные. Business не проходил аудит.
+## Build from source
 
-## Сборка
-
-В отдельной Alpine 3.25 VM x86-64 с интернетом:
+Use a disposable Alpine Linux 3.25 x86-64 build VM with internet access. Run
+these commands as root inside that VM, not on your everyday computer:
 
 ```sh
 apk add bash alpine-keys grub grub-bios grub-efi xorriso squashfs-tools mtools
 ./scripts/check
 ./scripts/build basic
-# Вместо basic можно указать server или business.
+# Replace basic with server or business for the other editions.
 ```
 
-[Дизайн-система Amiport](docs/DESIGN.md) · [Проверки](docs/TESTING.md) ·
-[Процессоры и оборудование](docs/HARDWARE.md) ·
-[Лицензии и исходники](COPYING.md)
+The build writes the ISO, checksum, and package list to `dist/`. The images
+use Alpine's signed repositories and omit the Linux binary firmware bundle
+for this VM target. Third-party components keep their own licenses and credits.
 
-[Критерии выхода 2.0](docs/ROADMAP-2.md) · [Проект установщика](docs/INSTALLER-SPEC.md) ·
-[Проект подписанных обновлений](docs/UPDATE-TRUST-SPEC.md)
+## Project links
+
+- [Roadmap and release gates to 2.0](docs/ROADMAP-2.md) (Russian)
+- [Test procedures](docs/TESTING.md) and [hardware support notes](docs/HARDWARE.md) (Russian)
+- [Isolated Secure Boot lab](docs/SECURE-BOOT.md) (Russian; experimental)
+- [Installer design](docs/INSTALLER-SPEC.md) and [signed-update design](docs/UPDATE-TRUST-SPEC.md) (Russian; specifications)
+- [Amiport design system](docs/DESIGN.md)
+- [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md) (Russian)
+- [Licenses and upstream source](COPYING.md)
+
+The read-only [installer preflight](scripts/installer-preflight) can validate a local ISO checksum and print a VM plan. It does not create a disk, start a VM, or install Ami OS.
