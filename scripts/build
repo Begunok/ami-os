@@ -94,8 +94,10 @@ for p in "${profiles[@]}"; do
         rm "$root/.ami-configure"
     fi
 done
-if [[ "$edition" != server && -d "$project/profiles/branding/rootfs" ]]; then
+if [[ "$edition" != server ]]; then
     cp -R -P "$project/profiles/branding/rootfs/." "$root/"
+    install -m 0755 "$project/labs/ami-feature/ami-carry" "$root/usr/local/bin/ami-carry"
+    install -Dm 0644 "$project/labs/ami-feature/ami-carry.desktop" "$root/usr/share/applications/ami-carry.desktop"
 fi
 chroot "$root" rc-update add ami-smoke default
 install -m 0755 "$project/config/live-init" "$root/.ami-live-init"
