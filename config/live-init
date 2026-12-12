@@ -1,0 +1,43 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+bb=/bin/busybox
+fail() {
+    echo "Ami OS: $*" >&2
+    echo 'Ami OS: не удалось запустить Live-образ. Проверьте ISO и конфигурацию VM.' >&2
+    while :; do "$bb" sleep 3600; done
+}
+"$bb" mkdir -p /dev /proc /sys /run /newroot
+"$bb" mount -t devtmpfs devtmpfs /dev || fail devtmpfs
+"$bb" mount -t proc proc /proc || fail proc
+"$bb" mount -t sysfs sysfs /sys || fail sysfs
+"$bb" mount -t tmpfs -o mode=0755,size=65% tmpfs /run || fail tmpfs
+"$bb" mkdir -p /run/ami-live/media /run/ami-live/lower /run/ami-live/upper /run/ami-live/work
+for mod in loop iso9660 squashfs overlay ahci ata_piix sd_mod sr_mod virtio_pci virtio_blk virtio_scsi; do
+    modprobe "$mod" 2>/dev/null || "$bb" modprobe "$mod" 2>/dev/null || true
+done
+found=0
+for _ in $( "$bb" seq 1 30 ); do
+    for dev in /dev/sr[0-9]* /dev/vd[a-z]* /dev/sd[a-z]* /dev/nvme*n*; do
+        [ -b "$dev" ] || continue
+        if "$bb" mount -t iso9660 -o ro "$dev" /run/ami-live/media 2>/dev/null; then
+            if [ -f /run/ami-live/media/ami/root.squashfs ]; then
+                found=1
+                break 2
+            fi
+            "$bb" umount /run/ami-live/media
+        fi
+    done
+    "$bb" sleep 1
+done
+[ "$found" = 1 ] || fail 'Ami OS ISO not found'
+"$bb" mount -t squashfs -o loop,ro /run/ami-live/media/ami/root.squashfs /run/ami-live/lower ||
+    fail 'cannot read squashfs'
+"$bb" mount -t overlay -o lowerdir=/run/ami-live/lower,upperdir=/run/ami-live/upper,workdir=/run/ami-live/work overlay /newroot ||
+    fail 'cannot attach Live root'
+for dir in dev proc sys run; do
+    "$bb" mkdir -p "/newroot/$dir"
+    "$bb" mount --move "/$dir" "/newroot/$dir" || fail "cannot move $dir"
+done
+exec "$bb" switch_root /newroot /sbin/init

@@ -1,6 +1,9 @@
-network-manager
+ca-certificates
 curl
+darkhttpd
 htop
+iproute2
+nano
 nftables
-openssh-client
-python3
+openssh-client-default
+procps-ng

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Runs strictly in the disposable Business rootfs, never on a workstation.
+set -eu
+test -s /etc/nftables.nft
+test -x /etc/init.d/nftables
+test -x /usr/local/sbin/ami-business-check
+ami_uid="$(id -u ami)"
+test "$ami_uid" -gt 0
+for command_name in sshd dropbear; do
+    if command -v "$command_name" >/dev/null 2>&1; then
+        echo "Business cannot include a remote login daemon: $command_name" >&2
+        exit 1
+    fi
+done
+# No preset admin password, even if the image's root account started empty.
+if ! awk -F: '$1=="root" && $2 ~ /^[!*]/ {locked=1} END {exit !locked}' /etc/shadow; then
+    passwd -l root
+fi
+rc-update add nftables boot
+# Make network startup depend on a working firewall, not just its start order.
+for service in networking networkmanager; do
+    if [ -x "/etc/init.d/$service" ]; then
+        file=/etc/conf.d/$service
+        if ! grep -Fqs '# Ami Business firewall' "$file"; then
+            printf '\n%s\n%s\n' '# Ami Business firewall' 'rc_need="${rc_need:-} nftables"' >> "$file"
+        fi
+    fi
+done

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440">
+  <title>Ami OS • Horizon</title>
+  <desc>A mint arch and coral sun above layered blue hills at dusk.</desc>
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <defs>
+    <linearGradient id="sky" x1="0.04" y1="0" x2="0.95" y2="1">
+      <stop stop-color="#08132C"/>
+      <stop offset=".52" stop-color="#142953"/>
+      <stop offset="1" stop-color="#194D65"/>
+    </linearGradient>
+    <radialGradient id="dawn" cx=".69" cy=".59" r=".55" gradientTransform="matrix(1 0 0 1.4 0 -.236)">
+      <stop stop-color="#4BBBAF" stop-opacity=".65"/>
+      <stop offset=".6" stop-color="#1D7994" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#102044" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridge" x1=".1" y1=".4" x2=".95" y2=".6">
+      <stop stop-color="#15274B"/>
+      <stop offset=".5" stop-color="#1E5372"/>
+      <stop offset="1" stop-color="#2B838D"/>
+    </linearGradient>
+    <linearGradient id="coast" x1="0" y1="0" x2="1" y2=".5">
+      <stop stop-color="#172C55"/>
+      <stop offset=".57" stop-color="#193B66"/>
+      <stop offset="1" stop-color="#155467"/>
+    </linearGradient>
+    <linearGradient id="night" x1=".45" y1=".05" x2=".5" y2="1">
+      <stop stop-color="#101D39"/>
+      <stop offset="1" stop-color="#07142B"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H2560V1440H0Z"/>
+  <path fill="url(#dawn)" d="M0 0H2560V1440H0Z"/>
+  <g fill="none" stroke="#92EDE2" opacity=".16" stroke-width="1.6">
+    <circle cx="1756" cy="740" r="418"/>
+    <circle cx="1756" cy="740" r="552"/>
+    <circle cx="1756" cy="740" r="706"/>
+  </g>
+  <g fill="#B2F6EE" opacity=".65">
+    <circle cx="1457" cy="207" r="3.5"/>
+    <circle cx="2110" cy="518" r="4.5"/>
+    <circle cx="1224" cy="273" r="3"/>
+  </g>
+  <g transform="translate(1662 546) scale(2)">
+    <path d="M22 69 40 29Q47 14 54 29L72 69" fill="none" stroke="#65E8CE" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="47" cy="61" r="7" fill="#FF9479"/>
+  </g>
+  <path fill="url(#ridge)" d="M0 770C603 778 984 1042 1364 958S2154 600 2560 664V1440H0Z"/>
+  <path fill="url(#coast)" d="M0 573C353 580 624 790 882 884S1436 958 1741 868 2270 761 2560 1018V1440H0Z"/>
+  <path d="M0 573C353 580 624 790 882 884S1436 958 1741 868 2270 761 2560 1018" fill="none" stroke="#6DB4C7" stroke-opacity=".27" stroke-width="2"/>
+  <path fill="#14294E" d="M0 989C576 786 937 982 1249 1063S1820 1204 2175 1012 2420 861 2560 804V1440H0Z"/>
+  <path fill="url(#night)" d="M0 917C464 890 769 1210 1337 1202S2138 842 2560 948V1440H0Z"/>
+  <path d="M0 917C464 890 769 1210 1337 1202S2138 842 2560 948" fill="none" stroke="#7595C1" stroke-opacity=".22" stroke-width="2"/>
+</svg>

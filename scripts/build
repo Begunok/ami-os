@@ -1,98 +1,131 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -Eeuo pipefail
-
-usage() {
-    printf 'Usage: %s {basic|server|business} [--prepare]\n' "${0##*/}"
-    printf 'Use --prepare to generate a live-build config without building an ISO.\n'
-}
-if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
-if (( $# < 1 || $# > 2 )); then usage >&2; exit 2; fi
+if (( $# != 1 )); then echo 'Usage: ./scripts/build {basic|server|business}' >&2; exit 2; fi
 edition=$1
-case "$edition" in
-    basic) label=Basic ;;
-    server) label=Server ;;
-    business) label=Business ;;
-    *) usage >&2; exit 2 ;;
-esac
-mode=${2:-build}
-case "$mode" in build|--prepare) ;; *) usage >&2; exit 2 ;; esac
+case "$edition" in basic) label=Basic;; server) label=Server;; business) label=Business;; *) exit 2;; esac
 project=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 version=$(<"$project/VERSION")
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || {
-    echo 'Invalid VERSION' >&2; exit 1;
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.]+)?$ ]] || exit 2
+if (( EUID != 0 )) || [[ "$(uname -m)" != x86_64 ]]; then
+    echo 'Run as root inside a dedicated Alpine 3.25 x86_64 build VM/container.' >&2; exit 1;
+fi
+for tool in apk chroot grub-mkrescue mksquashfs xorriso; do command -v "$tool" >/dev/null; done
+mkdir -p "$project/build" "$project/dist"
+work=$(mktemp -d "$project/build/$edition.XXXXXXXX")
+root="$work/rootfs"
+iso="$work/iso"
+mkdir -p "$root/etc/apk/keys" "$iso/ami" "$iso/boot/grub"
+cp /etc/apk/keys/* "$root/etc/apk/keys/"
+cat > "$root/etc/apk/repositories" <<REPOS
+https://dl-cdn.alpinelinux.org/alpine/v3.25/main
+https://dl-cdn.alpinelinux.org/alpine/v3.25/community
+REPOS
+
+profiles=("$edition")
+if [[ "$edition" == business ]]; then profiles=(basic business); fi
+inputs=("$project/profiles/common.list")
+for p in "${profiles[@]}"; do inputs+=("$project/profiles/$p/packages.list"); done
+mapfile -t packages < <(awk '!/^($|#)/{print}' "${inputs[@]}" | LC_ALL=C sort -u)
+for package in "${packages[@]}"; do
+    [[ "$package" =~ ^[a-zA-Z0-9._+-]+$ ]] || { echo "Invalid package name: $package" >&2; exit 1; }
+done
+install -m 0644 /etc/resolv.conf "$root/etc/resolv.conf"
+# Chroot executes only repository packages and this project's local script files.
+mkdir -p "$root"/{dev,proc,sys,run,tmp}
+cleanup() {
+    umount "$root/dev" 2>/dev/null || true
+    umount "$root/proc" 2>/dev/null || true
 }
-command -v lb >/dev/null || { echo 'Install the Debian live-build package.' >&2; exit 1; }
-if [[ "$mode" == build ]]; then
-    (( EUID == 0 )) || { echo "Run on an isolated Debian 13 builder: sudo ./scripts/build $edition" >&2; exit 1; }
-    [[ "$(dpkg --print-architecture)" == amd64 ]] || { echo 'An amd64 build host is required.' >&2; exit 1; }
-fi
+trap cleanup EXIT
+mount -t proc proc "$root/proc"
+mount -t devtmpfs -o nosuid devtmpfs "$root/dev"
+apk --root "$root" --arch x86_64 --initdb --no-cache add "${packages[@]}"
+chroot "$root" /bin/sh -eu <<'SETUP'
+adduser -D -s /bin/ash ami
+# No network login or shared password. Console demos will select the unprivileged user.
+for user in root ami; do
+    if ! awk -F: -v u="$user" '$1==u && $2 ~ /^[!*]/ {locked=1} END {exit !locked}' /etc/shadow; then
+        passwd -l "$user"
+    fi
+done
+for spec in 'devfs sysinit' 'dmesg sysinit' 'mdev sysinit' 'hwdrivers sysinit' 'modules boot' 'sysctl boot' 'bootmisc boot' 'hostname boot' 'syslog boot' 'loopback boot' 'localmount boot' 'networking default'; do
+    set -- $spec
+    rc-update add "$1" "$2"
+done
+SETUP
+install -m 0755 "$project/config/ami-smoke" "$root/etc/init.d/ami-smoke"
+install -d "$root/usr/local/bin" "$root/etc/network"
+cat > "$root/etc/network/interfaces" <<'NET'
+auto lo
+iface lo inet loopback
 
-mkdir -p "$project/build"
-work=$(mktemp -d "$project/build/${edition}.XXXXXXXX")
-out="$project/dist"
-cd -- "$work"
-printf 'Build workspace: %s\n' "$work"
-boot="boot=live components username=ami hostname=ami-$edition locales=ru_RU.UTF-8 keyboard-layouts=us,ru console=ttyS0,115200n8 console=tty0"
-if [[ "$edition" == business ]]; then
-    boot+=" live-config.noroot live-config.nottyautologin"
-fi
-
-lb config --ignore-system-defaults \
-    --mode debian --distribution trixie --architectures amd64 \
-    --binary-images iso-hybrid --bootloaders 'grub-pc grub-efi' \
-    --linux-flavours amd64 --linux-packages linux-image \
-    --archive-areas main --parent-archive-areas main \
-    --mirror-bootstrap https://deb.debian.org/debian/ \
-    --mirror-chroot-security https://security.debian.org/debian-security/ \
-    --mirror-binary https://deb.debian.org/debian/ \
-    --mirror-binary-security https://security.debian.org/debian-security/ \
-    --firmware-binary false --firmware-chroot false \
-    --debian-installer none --uefi-secure-boot disable \
-    --iso-application "Ami OS $label $version" --iso-volume "AMI_OS_${edition^^}" \
-    --iso-publisher 'Ami OS project' --bootappend-live "$boot" | tee config.log
-
-mkdir -p config/package-lists config/includes.chroot config/hooks/live
-cp "$project/profiles/common.list" config/package-lists/00-common.list.chroot
-cp -a "$project/config/common/." config/includes.chroot/
-if [[ "$edition" == business ]]; then
-    cp "$project/profiles/basic/packages.list" config/package-lists/10-desktop.list.chroot
-fi
-profile="$project/profiles/$edition"
-cp "$profile/packages.list" config/package-lists/20-edition.list.chroot
-if [[ -d "$profile/rootfs" ]]; then cp -a "$profile/rootfs/." config/includes.chroot/; fi
-if [[ -d "$profile/hooks" ]]; then cp -a "$profile/hooks/." config/hooks/live/; fi
-
-mkdir -p config/includes.chroot/etc config/includes.chroot/usr/lib
-printf 'AMI_VERSION=%s\nAMI_EDITION=%s\n' "$version" "$edition" > config/includes.chroot/etc/ami-release
-cat > config/includes.chroot/usr/lib/os-release <<META
+auto eth0
+iface eth0 inet dhcp
+NET
+install -m 0755 /dev/null "$root/usr/local/bin/ami-console"
+cat > "$root/usr/local/bin/ami-console" <<'LOGIN'
+#!/bin/sh
+exec /bin/su -l ami
+LOGIN
+# Local display only; no automatic login on the serial console.
+sed -i '/^tty1:/c\tty1::respawn:/sbin/getty -n -l /usr/local/bin/ami-console 38400 tty1' "$root/etc/inittab"
+printf 'ami-%s\n' "$edition" > "$root/etc/hostname"
+printf 'Ami OS %s %s\n\n' "$label" "$version" > "$root/etc/issue"
+printf 'AMI_VERSION=%s\nAMI_EDITION=%s\n' "$version" "$edition" > "$root/etc/ami-release"
+rm -f "$root/etc/os-release"
+cat > "$root/usr/lib/os-release" <<META
 NAME="Ami OS"
 PRETTY_NAME="Ami OS $label $version"
 ID=amios
-ID_LIKE=debian
+ID_LIKE=alpine
 VERSION_ID="$version"
-VERSION_CODENAME=trixie
 META
-printf 'Ami OS %s %s (Live; Debian 13, Linux)\n' "$label" "$version" > config/includes.chroot/etc/issue
-if [[ "$mode" == --prepare ]]; then
-    printf 'Configuration prepared: %s\n' "$work"
-    exit 0
+ln -s ../usr/lib/os-release "$root/etc/os-release"
+for p in "${profiles[@]}"; do
+    dir="$project/profiles/$p"
+    if [[ -d "$dir/rootfs" ]]; then cp -a "$dir/rootfs/." "$root/"; fi
+    if [[ -f "$dir/configure" ]]; then
+        install -m 0700 "$dir/configure" "$root/.ami-configure"
+        chroot "$root" /.ami-configure
+        rm "$root/.ami-configure"
+    fi
+done
+if [[ "$edition" != server && -d "$project/profiles/branding/rootfs" ]]; then
+    cp -a "$project/profiles/branding/rootfs/." "$root/"
 fi
-
-if ! lb build 2>&1 | tee build.log; then
-    echo "Build failed; see $work/build.log" >&2
-    exit 1
-fi
-iso=live-image-amd64.hybrid.iso
-[[ -s "$iso" && -s live-image-amd64.packages ]] || {
-    echo 'Expected ISO and package manifest were not produced.' >&2; exit 1;
+chroot "$root" rc-update add ami-smoke default
+install -m 0755 "$project/config/live-init" "$root/.ami-live-init"
+mkdir -p "$root/etc/mkinitfs/features.d"
+cat > "$root/etc/mkinitfs/features.d/ami.modules" <<'MODULES'
+kernel/drivers/block/loop.ko*
+kernel/fs/isofs
+kernel/fs/squashfs
+kernel/fs/overlayfs
+MODULES
+shopt -s nullglob
+kernels=("$root"/lib/modules/*)
+(( ${#kernels[@]} == 1 )) || { echo 'Expected exactly one kernel.' >&2; exit 1; }
+kernel="${kernels[0]##*/}"
+chroot "$root" mkinitfs -i /.ami-live-init \
+    -F 'base ata scsi usb virtio nvme ami' -o /boot/initramfs-ami "$kernel"
+cp "$root/boot/vmlinuz-lts" "$iso/boot/vmlinuz"
+mv "$root/boot/initramfs-ami" "$iso/boot/initramfs"
+rm "$root/.ami-live-init"
+rm -f "$root/etc/resolv.conf"
+name="ami-os-$version-$edition-x86_64"
+chroot "$root" apk info -vv | LC_ALL=C sort > "$project/dist/$name.packages.txt"
+cat > "$iso/boot/grub/grub.cfg" <<GRUB
+set default=0
+set timeout=3
+menuentry 'Ami OS $label $version (Live)' {
+    linux /boot/vmlinuz net.ifnames=0 console=ttyS0,115200n8 console=tty0
+    initrd /boot/initramfs
 }
-stem="ami-os-$version-$edition-amd64"
-install -d "$out"
-install -m 0644 "$iso" "$out/$stem.iso"
-install -m 0644 live-image-amd64.packages "$out/$stem.packages.txt"
-(
-    cd -- "$out"
-    sha256sum "$stem.iso" "$stem.packages.txt" > "$stem.SHA256SUMS"
-)
-printf 'ISO ready: %s\n' "$out/$stem.iso"
+GRUB
+cleanup
+trap - EXIT
+mksquashfs "$root" "$iso/ami/root.squashfs" -noappend -comp zstd
+grub-mkrescue -o "$project/dist/$name.iso" "$iso" -- -volid "AMI_OS_${edition^^}"
+(cd "$project/dist"; sha256sum "$name.iso" "$name.packages.txt" > "$name.SHA256SUMS")
+printf 'ISO ready: %s/dist/%s.iso\n' "$project" "$name"

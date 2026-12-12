@@ -1,15 +1,13 @@
-# Licensing
+# Лицензии Ami OS
 
-Ami OS project-authored scripts, build configuration, documentation and example
-page: GPL-3.0-or-later. See LICENSE. No copyright is assigned to Debian or to
-the maintainers of Debian packages by this notice.
+Исходники проекта, сценарии сборки, графика и документация: GPL-3.0-or-later
+(см. [LICENSE](LICENSE)). Пакеты сохраняют лицензии и атрибуцию авторов.
+Новая ветка строится из официальных подписанных репозиториев Alpine Linux
+v3.25 main/community и не устанавливает пакеты Debian.
+Доступность исходников и тексты лицензий отдельных пакетов определяются их
+рецептами сборки и авторами.
 
-Linux, Debian and all bundled packages retain their upstream licenses.
-The build uses only Debian's `main` component, with no non-free or non-free-firmware
-component enabled. The installed files in `/usr/share/doc/*/copyright` carry the
-package-specific license and copyright notices. A build package manifest is
-published alongside each ISO. For redistribution, provide the corresponding
-sources and required notices in accordance with the respective licenses; do not
-assume a package list or this repository alone fulfills those obligations.
-Debian Sources: https://sources.debian.org/
-Debian Snapshot: https://snapshot.debian.org/
+Репозиторий рецептов Alpine: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.25-stable
+Репозиторий Linux: https://www.kernel.org/
+При распространении ISO требуется соблюдать лицензии всех компонентов;
+список пакетов сам по себе не заменяет предоставление соответствующих исходников.

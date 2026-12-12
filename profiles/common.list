@@ -1,14 +1,9 @@
-# The kernel is selected by live-build; Linux amd64 is common to all editions.
-live-boot
-live-config
-live-config-systemd
-systemd-sysv
+alpine-base
+alpine-keys
 ca-certificates
 iproute2
-iputils-ping
-less
-locales
+linux-lts
+mkinitfs
 nano
-procps
-sudo
-user-setup
+tzdata
+findmnt

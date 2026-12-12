@@ -1,0 +1,33 @@
+#!/bin/sh
+# Invoked in the image chroot after user creation; no services run during build.
+set -eu
+test "$(id -u ami)" -gt 0
+test -d /home/ami
+test -f /usr/share/xsessions/xfce.desktop
+test -f /usr/share/xgreeters/lightdm-gtk-greeter.desktop
+test -x /usr/bin/startxfce4
+test -x /usr/bin/Xorg
+test -s /etc/pam.d/lightdm-autologin
+for group in audio video render; do
+    case " $(id -Gn ami) " in
+        *" $group "*) ;;
+        *) addgroup ami "$group" ;;
+    esac
+done
+case " $(id -Gn ami) " in
+    *" wheel "*|*" root "*|*" disk "*)
+        echo "Refusing a privileged Live desktop account" >&2
+        exit 1 ;;
+esac
+# Alpine's setup-devd udev, without trying to start daemons in a build chroot.
+for service in mdev mdevd mdevd-init hwdrivers; do
+    if [ -L "/etc/runlevels/sysinit/$service" ]; then
+        rc-update del "$service" sysinit
+    fi
+done
+for service in udev udev-trigger udev-settle; do
+    rc-update add "$service" sysinit
+done
+for service in udev-postmount dbus elogind lightdm; do
+    rc-update add "$service" default
+done

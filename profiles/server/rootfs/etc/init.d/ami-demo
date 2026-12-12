@@ -1,0 +1,11 @@
+#!/sbin/openrc-run
+description="Ami OS Server local demo (loopback only)"
+command=/usr/bin/darkhttpd
+command_args="/usr/share/ami-demo --addr 127.0.0.1 --port 8080"
+command_user="darkhttpd:www-data"
+command_background=true
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+    need localmount loopback
+}

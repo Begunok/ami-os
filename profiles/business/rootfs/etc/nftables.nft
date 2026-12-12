@@ -1,0 +1,18 @@
+#!/usr/sbin/nft -f
+# Business live image owns its own ruleset. Never load on the build host.
+flush ruleset
+table inet ami_business {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        meta nfproto ipv4 udp sport 67 udp dport 68 accept
+        meta nfproto ipv6 udp sport 547 udp dport 546 accept
+        # Includes neighbor discovery, router advertisements and path MTU.
+        meta l4proto ipv6-icmp accept
+        ip protocol icmp icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+}

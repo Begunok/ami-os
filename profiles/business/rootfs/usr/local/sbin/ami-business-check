@@ -1,0 +1,14 @@
+#!/bin/sh
+# Called by the smoke service inside the booted guest, as root.
+set -eu
+rc-service nftables status >/dev/null
+nft -c -f /etc/nftables.nft
+for chain in input forward; do
+    rules="$(nft list chain inet ami_business "$chain")"
+    printf '%s\n' "$rules" | grep -Eq "hook $chain .*policy drop;"
+done
+awk -F: '$1=="root" && $2 ~ /^[!*]/ {locked=1} END {exit !locked}' /etc/shadow
+if command -v sshd >/dev/null 2>&1 || command -v dropbear >/dev/null 2>&1; then
+    exit 1
+fi
+echo AMI_BUSINESS_FIREWALL_OK

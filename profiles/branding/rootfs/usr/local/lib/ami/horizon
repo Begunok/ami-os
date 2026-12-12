@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run as the XFCE session user, never as the builder. Do not reset later choices.
+set -eu
+state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/ami-os
+marker=$state_dir/horizon-v1
+wall=/usr/share/backgrounds/ami-os/horizon.svg
+[ ! -e "$marker" ] && [ -r "$wall" ] || exit 0
+command -v xfconf-query >/dev/null || exit 0
+mkdir -p "$state_dir"
+
+# Discover the active output instead of assuming monitor names such as Virtual-1.
+# xfdesktop may start after the XDG autostart phase; give it time to seed xfconf.
+attempt=0
+keys=
+while [ "$attempt" -lt 12 ]; do
+    keys=$(xfconf-query -c xfce4-desktop -l 2>/dev/null |
+        grep -E '^/backdrop/screen[0-9]+/monitor[^/]+/workspace[0-9]+/last-image$' || :)
+    [ -z "$keys" ] || break
+    sleep 1
+    attempt=$((attempt + 1))
+done
+if [ -z "$keys" ] && command -v xrandr >/dev/null; then
+    keys=$(xrandr --query 2>/dev/null |
+        awk '$2 == "connected" && $1 ~ /^[A-Za-z0-9._-]+$/ {
+            print "/backdrop/screen0/monitor" $1 "/workspace0/last-image"
+        }')
+fi
+[ -n "$keys" ] || exit 0
+printf '%s\n' "$keys" | while IFS= read -r key; do
+    xfconf-query -c xfce4-desktop -p "$key" -n -t string -s "$wall" || exit 1
+done
+: > "$marker"

@@ -1,4 +1,4 @@
-name: Build and boot Ami OS
+name: Build and boot Ami OS (Alpine)
 on:
   workflow_dispatch:
   push:
@@ -6,10 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    name: ${{ matrix.edition }} (amd64)
+  edition:
+    name: ${{ matrix.edition }} (x86_64)
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -20,22 +20,21 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build in disposable Debian VM runner container
+      - name: Build Alpine-based ISO
         run: |
-          docker run --rm --privileged -v "$PWD:/src" -w /src -e EDITION debian:13-slim             bash -euxc 'apt-get update
-              apt-get install -y --no-install-recommends live-build debootstrap xorriso squashfs-tools grub-pc-bin grub-efi-amd64-bin dosfstools mtools e2fsprogs ca-certificates
+          docker run --rm --privileged -v "$PWD:/src" -w /src -e EDITION alpine:3.25             sh -euxc 'apk add bash alpine-keys grub grub-bios grub-efi xorriso squashfs-tools mtools
               ./scripts/check
               ./scripts/build "$EDITION"'
       - name: Boot the ISO with BIOS and UEFI
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
-          iso="dist/ami-os-$(cat VERSION)-${EDITION}-amd64.iso"
+          iso="dist/ami-os-$(cat VERSION)-${EDITION}-x86_64.iso"
           ./scripts/smoke "$iso" "$EDITION" bios
           ./scripts/smoke "$iso" "$EDITION" uefi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ami-os-${{ matrix.edition }}-amd64
+          name: ami-os-${{ matrix.edition }}-x86_64
           path: dist/
           if-no-files-found: error
           compression-level: 0

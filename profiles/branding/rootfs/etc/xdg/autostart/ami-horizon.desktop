@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ami OS Horizon
+Comment=Apply the Ami OS wallpaper on first sign-in
+Comment[ru]=Установить обои Ami OS при первом входе
+Exec=/bin/sh /usr/local/lib/ami/horizon
+OnlyShowIn=XFCE;
+NoDisplay=true
+Terminal=false

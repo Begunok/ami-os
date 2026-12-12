@@ -1,3 +1,2 @@
 nftables
-apparmor
-apparmor-utils
+nftables-openrc
