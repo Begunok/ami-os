@@ -1,0 +1,99 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Read-only Linux CPU diagnostics. No serial numbers, network calls or root access.
+set -eu
+export LC_ALL=C
+
+cpu_report() {
+    awk '
+    {
+        key=$0
+        sub(/[[:space:]]*:.*/, "", key)
+        sub(/^[^:]*:[[:space:]]*/, "", $0)
+        gsub(/[^[:print:]]/, "?", $0)
+        if (key == "processor") n++
+        if (key == "vendor_id" && !vendor) vendor=$0
+        if (key == "model name" && !model) model=$0
+        if (key == "microcode" && !revision) revision=$0
+        if (key == "flags" && $0 ~ /(^|[[:space:]])hypervisor([[:space:]]|$)/) vm=1
+    }
+    END {
+        print "vendor=" (vendor ? vendor : "unknown")
+        print "model_first=" (model ? model : "unknown")
+        print "logical_cpus=" (n ? n : "unknown")
+        print "hypervisor_flag=" (vm ? "present" : "not_observed")
+        print "microcode_first=" (revision ? revision : "unknown")
+    }'
+}
+
+self_test() {
+    intel=$(printf '%s\n' 'processor : 0' 'vendor_id : GenuineIntel' \
+        'model name : Simulated CPU' 'flags : fpu hypervisor sse' \
+        'microcode : 0x7' 'processor : 1' | cpu_report)
+    amd=$(printf '%s\n' 'processor : 0' 'vendor_id : AuthenticAMD' \
+        'flags : fpu sse' | cpu_report)
+    empty=$(cpu_report </dev/null)
+    [ "$intel" = 'vendor=GenuineIntel
+model_first=Simulated CPU
+logical_cpus=2
+hypervisor_flag=present
+microcode_first=0x7' ] &&
+    [ "$amd" = 'vendor=AuthenticAMD
+model_first=unknown
+logical_cpus=1
+hypervisor_flag=not_observed
+microcode_first=unknown' ] &&
+    [ "$empty" = 'vendor=unknown
+model_first=unknown
+logical_cpus=unknown
+hypervisor_flag=not_observed
+microcode_first=unknown' ] ||
+        { echo 'ami-hardware: fixture mismatch' >&2; return 1; }
+    echo 'ami-hardware: 3 parser fixtures PASS'
+}
+
+field() {
+    value=''
+    if [ -r "$2" ] && IFS= read -r value 2>/dev/null < "$2" && [ -n "$value" ]; then
+        printf '%s=' "$1"
+        printf '%s\n' "$value" | tr -cd '[:print:]\n'
+    else
+        printf '%s=unknown\n' "$1"
+    fi
+}
+
+case "$#:${1-}" in
+    0:) ;;
+    1:--self-test) self_test; exit 0 ;;
+    1:--help) echo 'Usage: ami-hardware [--self-test]'; exit 0 ;;
+    *) echo 'Usage: ami-hardware [--self-test]' >&2; exit 2 ;;
+esac
+printf 'architecture=%s\nkernel=%s\n' "$(uname -m)" "$(uname -r)"
+if [ -r /proc/cpuinfo ]; then
+    cpu_report </proc/cpuinfo
+else
+    cpu_report </dev/null
+fi
+field online_cpus /sys/devices/system/cpu/online
+field sleep_states /sys/power/state
+field mem_sleep /sys/power/mem_sleep
+count=0
+for dir in /sys/devices/system/cpu/cpufreq/policy[0-9]*; do
+    [ -d "$dir" ] || continue
+    count=$((count + 1))
+    prefix=${dir##*/}
+    field "$prefix.cpus" "$dir/affected_cpus"
+    field "$prefix.driver" "$dir/scaling_driver"
+    field "$prefix.governor" "$dir/scaling_governor"
+    field "$prefix.reported_khz" "$dir/scaling_cur_freq"
+done
+printf 'cpufreq_policies=%s\n' "$count"
+count=0
+for dir in /sys/class/thermal/thermal_zone[0-9]*; do
+    [ -d "$dir" ] || continue
+    count=$((count + 1))
+    prefix=${dir##*/}
+    field "$prefix.type" "$dir/type"
+    field "$prefix.temp_millicelsius" "$dir/temp"
+done
+printf 'thermal_zones=%s\n' "$count"

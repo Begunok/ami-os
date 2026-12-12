@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="64" viewBox="0 0 288 64" role="img" aria-labelledby="wordmark-title">
+  <title id="wordmark-title">Amiport</title>
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <g fill="#FF5260">
+    <path d="M2 57 23 10Q24.3 7 28 7H36Q39.7 7 41 10L62 57H47L32 22 17 57Z"/>
+    <path d="M25 57 29 45H35L39 57Z"/>
+  </g>
+  <g fill="#FAFAFA" fill-rule="evenodd">
+    <path d="M88 18C80 18 74 24 74 33S80 48 88 48Q94 48 97 44V47H104V19H97V22Q94 18 88 18ZM89 25A7.5 8 0 1 1 89 41A7.5 8 0 1 1 89 25Z"/>
+    <path d="M111 47V19H118V22C122 17 131 16 135 23C141 14 155 17 155 29V47H147.5V31C147.5 23 137 23 137 31V47H129.5V31C129.5 23 118.5 23 118.5 31V47Z"/>
+    <path d="M162 19H169.5V47H162Z"/>
+    <circle cx="165.75" cy="10" r="4.4"/>
+    <path d="M177 57V19H184V22C192 13 207 20 207 33S192 53 184.5 44V57ZM192 25A7.5 8 0 1 1 192 41A7.5 8 0 1 1 192 25Z"/>
+    <path d="M226 18A15 15 0 1 1 226 48A15 15 0 1 1 226 18ZM226 25A7.5 8 0 1 1 226 41A7.5 8 0 1 1 226 25Z"/>
+    <path d="M246 47V19H253V23Q256 18 263 18V26C256 25 253.5 29 253.5 35V47Z"/>
+    <path d="M267 14 274.5 10V19H281.5V25.5H274.5V37Q274.5 42 281.5 40V47C273 49 267 46 267 38V25.5H263.5V19H267Z" transform="translate(5 0)"/>
+  </g>
+</svg>

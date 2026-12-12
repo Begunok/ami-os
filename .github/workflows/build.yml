@@ -39,3 +39,22 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+  secure-boot-lab:
+    name: Experimental Secure Boot lab (Server)
+    needs: edition
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: ami-os-server-x86_64
+          path: lab-input
+      - name: Check signed boot and rejection cases in disposable UEFI
+        run: |
+          docker run --rm --shm-size=128m -v "$PWD:/src:ro" -w /src debian:13-slim             bash -euxc 'apt-get update
+              apt-get install -y --no-install-recommends ca-certificates openssl xorriso cpio python3-virt-firmware sbsigntool dosfstools mtools qemu-system-x86 ovmf systemd-boot-efi systemd-ukify
+              useradd -m ami-lab
+              runuser -u ami-lab -- ./scripts/secure-boot-lab "lab-input/ami-os-$(cat VERSION)-server-x86_64.iso" server'

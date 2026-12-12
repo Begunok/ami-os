@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Dark theme. Import this sheet once; it defines variables, not page layout. */
+:root {
+  --ami-canvas: #0B0B0E;
+  --ami-panel: #18181D;
+  --ami-ink: #FAFAFA;
+  --ami-muted: #BBBCC5;
+  --ami-accent: #FF5260;
+  --ami-action: #C6132D;
+  --ami-action-hover: #AA1025;
+  --ami-on-action: #FFFFFF;
+  --ami-control-border: #767982;
+  --ami-divider: #303037;
+  --ami-focus-ring: 3px solid var(--ami-accent);
+  --ami-focus-offset: 4px;
+  --ami-radius-control: 8px;
+  --ami-radius-panel: 16px;
+  --ami-space-1: 4px;
+  --ami-space-2: 8px;
+  --ami-space-3: 12px;
+  --ami-space-4: 16px;
+  --ami-space-6: 24px;
+  --ami-space-8: 32px;
+  --ami-space-12: 48px;
+  --ami-space-16: 64px;
+  --ami-font-ui: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  --ami-font-code: ui-monospace, "Cascadia Code", "Liberation Mono", monospace;
+  --ami-duration: 140ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ami-duration: 0ms; }
+}

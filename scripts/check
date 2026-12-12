@@ -6,6 +6,9 @@ bash -n scripts/build
 bash -n scripts/smoke
 sh -n config/live-init
 sh -n config/ami-smoke
+sh -n profiles/branding/rootfs/usr/local/lib/ami/plasma-brand
+sh -n scripts/ami-hardware
+./scripts/ami-hardware --self-test
 for edition in basic server business; do
     test -s "profiles/$edition/packages.list"
     p="profiles/$edition/configure"

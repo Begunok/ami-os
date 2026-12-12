@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ami Carry
+Comment=Check what you should copy before leaving the temporary session
+Comment[ru]=Проверьте, что нужно сохранить перед выходом из временного сеанса
+Exec=/usr/local/bin/ami-carry --dialog
+Icon=document-save-as
+Categories=Utility;
+Terminal=false

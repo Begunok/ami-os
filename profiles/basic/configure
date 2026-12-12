@@ -1,13 +1,19 @@
 #!/bin/sh
-# Invoked in the image chroot after user creation; no services run during build.
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build chroot only: configure the disposable, unprivileged Plasma Live desktop.
 set -eu
 test "$(id -u ami)" -gt 0
 test -d /home/ami
-test -f /usr/share/xsessions/xfce.desktop
-test -f /usr/share/xgreeters/lightdm-gtk-greeter.desktop
-test -x /usr/bin/startxfce4
-test -x /usr/bin/Xorg
-test -s /etc/pam.d/lightdm-autologin
+test -s /usr/share/wayland-sessions/plasma.desktop
+test -s /usr/lib/pam.d/sddm-autologin
+test -s /etc/sddm.conf.d/60-ami-live.conf
+for binary in sddm startplasma-wayland kwin_wayland plasmashell dbus-run-session; do
+    test -x "/usr/bin/$binary"
+done
+test -x /usr/lib/libexec/plasma-dbus-run-session-if-needed
+# SDDM's Alpine PAM stack checks pam_shells before permitting local autologin.
+shell="$(awk -F: '$1=="ami" {print $7}' /etc/passwd)"
+grep -Fxq "$shell" /etc/shells
 for group in audio video render; do
     case " $(id -Gn ami) " in
         *" $group "*) ;;
@@ -19,7 +25,11 @@ case " $(id -Gn ami) " in
         echo "Refusing a privileged Live desktop account" >&2
         exit 1 ;;
 esac
-# Alpine's setup-devd udev, without trying to start daemons in a build chroot.
+# Reserve tty1 for the display manager. Keep a local recovery console on tty6.
+test -x /usr/local/bin/ami-console
+sed -i '/^tty1:/d; /^tty6:/d' /etc/inittab
+printf '%s\n' 'tty6::respawn:/sbin/getty -n -l /usr/local/bin/ami-console 38400 tty6' >> /etc/inittab
+# Follow Alpine setup-devd udev without starting daemons in a build chroot.
 for service in mdev mdevd mdevd-init hwdrivers; do
     if [ -L "/etc/runlevels/sysinit/$service" ]; then
         rc-update del "$service" sysinit
@@ -28,8 +38,18 @@ done
 for service in udev udev-trigger udev-settle; do
     rc-update add "$service" sysinit
 done
-rc-update add cgroups boot
-rc-update add localmount boot
-for service in udev-postmount dbus elogind lightdm; do
+for service in cgroups localmount; do
+    [ -L "/etc/runlevels/boot/$service" ] || rc-update add "$service" boot
+done
+for service in udev-postmount dbus elogind sddm; do
     rc-update add "$service" default
 done
+# OpenRC's PAM module starts per-user services, not root-owned audio daemons.
+runlevel=/home/ami/.config/rc/runlevels/default
+mkdir -p "$runlevel"
+for service in dbus pipewire wireplumber pipewire-pulse; do
+    test -x "/etc/user/init.d/$service"
+    ln -sf "/etc/user/init.d/$service" "$runlevel/$service"
+done
+chown -R ami:"$(id -gn ami)" /home/ami/.config/rc
+chown ami:"$(id -gn ami)" /home/ami/.config

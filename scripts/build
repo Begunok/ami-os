@@ -26,7 +26,9 @@ profiles=("$edition")
 if [[ "$edition" == business ]]; then profiles=(basic business); fi
 inputs=("$project/profiles/common.list")
 for p in "${profiles[@]}"; do inputs+=("$project/profiles/$p/packages.list"); done
-mapfile -t packages < <(awk '!/^($|#)/{print}' "${inputs[@]}" | LC_ALL=C sort -u)
+for input in "${inputs[@]}"; do test -r "$input"; done
+awk '!/^($|#)/{print}' "${inputs[@]}" | LC_ALL=C sort -u > "$work/package-list.txt"
+mapfile -t packages < "$work/package-list.txt"
 for package in "${packages[@]}"; do
     [[ "$package" =~ ^[a-zA-Z0-9._+-]+$ ]] || { echo "Invalid package name: $package" >&2; exit 1; }
 done
@@ -56,6 +58,7 @@ done
 SETUP
 install -m 0755 "$project/config/ami-smoke" "$root/etc/init.d/ami-smoke"
 install -d "$root/usr/local/bin" "$root/etc/network"
+install -m 0755 "$project/scripts/ami-hardware" "$root/usr/local/bin/ami-hardware"
 cat > "$root/etc/network/interfaces" <<'NET'
 auto lo
 iface lo inet loopback
@@ -84,7 +87,7 @@ META
 ln -s ../usr/lib/os-release "$root/etc/os-release"
 for p in "${profiles[@]}"; do
     dir="$project/profiles/$p"
-    if [[ -d "$dir/rootfs" ]]; then cp -a "$dir/rootfs/." "$root/"; fi
+    if [[ -d "$dir/rootfs" ]]; then cp -R -P "$dir/rootfs/." "$root/"; fi
     if [[ -f "$dir/configure" ]]; then
         install -m 0700 "$dir/configure" "$root/.ami-configure"
         chroot "$root" /.ami-configure
@@ -92,7 +95,7 @@ for p in "${profiles[@]}"; do
     fi
 done
 if [[ "$edition" != server && -d "$project/profiles/branding/rootfs" ]]; then
-    cp -a "$project/profiles/branding/rootfs/." "$root/"
+    cp -R -P "$project/profiles/branding/rootfs/." "$root/"
 fi
 chroot "$root" rc-update add ami-smoke default
 install -m 0755 "$project/config/live-init" "$root/.ami-live-init"
@@ -102,6 +105,7 @@ kernel/drivers/block/loop.ko*
 kernel/fs/isofs
 kernel/fs/squashfs
 kernel/fs/overlayfs
+kernel/fs/efivarfs
 MODULES
 shopt -s nullglob
 kernels=("$root"/lib/modules/*)
@@ -127,7 +131,8 @@ menuentry 'Ami OS $label $version (Live)' {
     initrd /boot/initramfs
 }
 GRUB
-cleanup
+umount "$root/dev"
+umount "$root/proc"
 trap - EXIT
 mksquashfs "$root" "$iso/ami/root.squashfs" -noappend -comp zstd -processors 2
 grub-mkrescue -o "$project/dist/$name.iso" "$iso" -- -volid "AMI_OS_${edition^^}"

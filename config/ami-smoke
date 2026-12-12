@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 description="Ami OS Live startup checks"
 depend() {
-    after bootmisc dbus lightdm nftables networking
+    after bootmisc dbus sddm nftables networking
 }
 start() {
     # Marks only a successful boot and selected profile checks, not a full hardware test.
@@ -13,13 +13,25 @@ start() {
     [ "$(findmnt -n -o FSTYPE /)" = overlay ] || return 1
     ! apk info -e openssh-server >/dev/null 2>&1 || return 1
     ! apk info -e dropbear >/dev/null 2>&1 || return 1
+    rc-service localmount status >/dev/null 2>&1 || return 1
+    rc-service networking status >/dev/null 2>&1 || return 1
+    /usr/local/bin/ami-hardware --self-test >/dev/null || return 1
     case "$AMI_EDITION" in
       basic|business)
-        [ -x /usr/bin/xfce4-session ] || return 1
-        rc-service lightdm status >/dev/null 2>&1 || return 1
+        [ -x /usr/bin/plasmashell ] && [ -x /usr/bin/kwin_wayland ] || return 1
+        rc-service sddm status >/dev/null 2>&1 || return 1
+        i=0
+        while [ "$i" -lt 150 ]; do
+            if pgrep -u ami -x plasmashell >/dev/null && pgrep -u ami -x kwin_wayland >/dev/null; then
+                break
+            fi
+            i=$((i+1))
+            sleep 1
+        done
+        [ "$i" -lt 150 ] || return 1
         ;;
       server)
-        [ ! -x /usr/bin/xfce4-session ] || return 1
+        [ ! -x /usr/bin/plasmashell ] || return 1
         ;;
       *) return 1 ;;
     esac

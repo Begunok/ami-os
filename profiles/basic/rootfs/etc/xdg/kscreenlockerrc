@@ -1,0 +1,4 @@
+# The Live account has no usable password. Do not trap it behind a lock.
+[Daemon]
+Autolock=false
+LockOnResume=false

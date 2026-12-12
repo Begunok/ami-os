@@ -1,0 +1,20 @@
+#!/bin/sh
+# Apply only to the initial local session; do not overwrite user preferences afterwards.
+set -eu
+cfg=${XDG_CONFIG_HOME:-"$HOME/.config"}
+marker="$cfg/amiport/graphite-applied"
+[ ! -e "$marker" ] || exit 0
+command -v plasma-apply-colorscheme >/dev/null
+command -v plasma-apply-wallpaperimage >/dev/null
+plasma-apply-colorscheme AmiportGraphite
+i=0
+while [ "$i" -lt 12 ]; do
+    if plasma-apply-wallpaperimage /usr/share/backgrounds/amiport/Signal.svg; then
+        mkdir -p "$cfg/amiport"
+        : > "$marker"
+        exit 0
+    fi
+    i=$((i+1))
+    sleep 1
+done
+exit 1

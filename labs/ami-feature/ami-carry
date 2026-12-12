@@ -1,0 +1,75 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Read-only Live session check. Alpine BusyBox ash or Bash.
+set -eu
+set -o pipefail
+export LC_ALL=C
+mode=${1:---report}
+case "$mode" in
+  --report|--dialog) ;;
+  --help) echo 'Usage: ami-carry [--report | --dialog]'; exit 0 ;;
+  *) exit 2 ;;
+esac
+[ "$#" -le 1 ] || exit 2
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || exit 1
+home=$(cd -P -- "$HOME" && pwd -P) || exit 1
+[ "$home" != / ] || exit 1
+
+# Only confirm this project's exact RAM-backed root layout. A bind mount
+# anywhere in a watched subtree makes its count ambiguous, so skip it.
+is_live() {
+    awk '
+      $5 == "/" && / - overlay / && /upperdir=\/run\/ami-live\/upper(,| |$)/ {rootfs=1}
+      $5 == "/run" && / - tmpfs / {ram=1}
+      END {exit !(rootfs && ram)}
+    ' /proc/self/mountinfo
+}
+same_root() {
+    # Escaped paths in mountinfo need full decoding; keep weird names unknown.
+    case "$home" in *[[:space:]]*|*\\*) return 1;; esac
+    awk -v folder="$1" '
+      {
+        path=$5
+        gsub(/\\040/," ",path)
+        if (path!="/" && (path==folder || index(folder,path"/")==1 || index(path,folder"/")==1)) other=1
+      }
+      END {exit other ? 1 : 0}
+    ' /proc/self/mountinfo
+}
+
+if is_live 2>/dev/null; then
+    heading='Live session: files here may be lost at shutdown.'
+else
+    heading='Storage type unconfirmed. Verify your copies before leaving.'
+fi
+summary=''
+for name in Desktop Documents Downloads Pictures Music Videos Рабочий_стол Документы Загрузки Изображения Музыка Видео; do
+    case "$name" in Рабочий_стол) name='Рабочий стол';; esac
+    directory=$home/$name
+    if [ -L "$directory" ]; then
+        count='skipped (link)'
+    elif [ ! -e "$directory" ]; then
+        continue
+    elif [ ! -d "$directory" ] || ! same_root "$directory" 2>/dev/null; then
+        count='not checked (path or mount)'
+    elif n=$(find "$directory" -xdev -type f -print0 2>/dev/null | tr -cd '\000' | wc -c); then
+        count=$((n + 0))
+    else
+        count='incomplete (check manually)'
+    fi
+    summary="$summary
+$name: $count"
+done
+if [ -z "$summary" ]; then summary='No standard folders found.'; fi
+text="$heading
+
+Regular files in standard folders:
+$summary
+
+Save open documents. Copy important files to a separate drive, then open the copies before shutting down.
+
+Not a backup. Other folders, links and unsaved edits are not covered."
+if [ "$mode" = --dialog ]; then
+    exec kdialog --title 'Ami Carry' --msgbox "$text"
+fi
+printf '%s\n' "$text"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Amiport Graphite defaults
+Exec=/usr/local/lib/ami/plasma-brand
+OnlyShowIn=KDE;
+NoDisplay=true

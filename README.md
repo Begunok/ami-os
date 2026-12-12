@@ -1,14 +1,14 @@
 # Ami OS
 
-![Ami OS](assets/logo.svg)
+![Amiport](assets/amiport/wordmark.svg)
 
-**Один Linux. Три издания.** Ami OS 0.2.0-alpha.1 — независимый открытый проект
+**Один Linux. Три издания.** Ami OS 0.3.0-alpha.1 от Amiport — независимый открытый проект
 на базе Alpine Linux 3.25 для Intel/AMD x86-64. Это ранние образы для виртуальной
 машины, не готовая замена установленной системе.
 
 | Издание | Для чего |
 |---|---|
-| Basic | Рабочий стол Xfce с оформлением Horizon, браузер и приложения для обычных задач. |
+| Basic | Рабочий стол KDE Plasma с оформлением Amiport Graphite, браузер и приложения для обычных задач. |
 | Server | Консоль без графики и без доступных извне служб по умолчанию. |
 | Business | Тот же рабочий стол, правила межсетевого экрана и никаких прав администратора у пользователя Live. |
 
@@ -21,8 +21,7 @@
 
 1. Откройте [Actions](https://github.com/kittkanev/ami-os/actions) и свежий запуск
    **Build and boot Ami OS (Alpine)**. После успешной проверки скачайте архив
-   нужного издания из Artifacts и извлеките ISO. Старые запуски до 0.2 не относятся
-   к новой базе.
+   нужного издания из Artifacts и извлеките ISO. Ищите сборку 0.3 или новее: прежние ISO не содержат Plasma.
 2. Создайте пустую 64-битную виртуальную машину в VirtualBox или QEMU и подключите
    ISO. Для начала выделите 4 ГБ RAM; не подключайте настоящий диск или папки.
    При необходимости для сети используйте NAT. Не отключайте Secure Boot на
@@ -43,5 +42,6 @@ apk add bash alpine-keys grub grub-bios grub-efi xorriso squashfs-tools mtools
 # Вместо basic можно указать server или business.
 ```
 
-[Как устроен проект](docs/PROJECT.md) · [Проверки](docs/TESTING.md) ·
+[Дизайн-система Amiport](docs/DESIGN.md) · [Проверки](docs/TESTING.md) ·
+[Процессоры и оборудование](docs/HARDWARE.md) ·
 [Лицензии и исходники](COPYING.md)

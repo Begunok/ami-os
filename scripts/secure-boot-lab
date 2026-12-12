@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Opt-in lab only. No host firmware writes, user keys or published outputs.
+set -Eeuo pipefail
+umask 077
+die() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+[[ $# == 2 ]] || die 'usage: scripts/secure-boot-lab TRUSTED.iso basic|server|business'
+case "$2" in basic|server|business) edition=$2 ;; *) die 'unknown edition' ;; esac
+[[ -f $1 && -s $1 ]] || die 'expected a local ISO file'
+iso=$(realpath -- "$1")
+[[ $EUID -ne 0 ]] || die 'use a non-root account in a disposable VM'
+for tool in openssl xorriso cpio virt-fw-vars sbsign sbverify mkfs.fat mcopy mmd qemu-system-x86_64 sha256sum; do
+    command -v "$tool" >/dev/null || die "missing tool: $tool"
+done
+ukify=/usr/lib/systemd/ukify
+if [[ ! -x $ukify ]]; then ukify=$(command -v ukify) || die 'missing ukify'; fi
+code=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
+vars=/usr/share/OVMF/OVMF_VARS_4M.fd
+stub=/usr/lib/systemd/boot/efi/linuxx64.efi.stub
+for file in "$code" "$vars" "$stub"; do [[ -s $file ]] || die "missing $file"; done
+[[ $(stat -f -c %T /dev/shm) == tmpfs ]] || die 'disposable keys require tmpfs'
+work=$(mktemp -d /tmp/ami-sb.XXXXXXXX)
+keydir=
+pid=
+stop_vm() {
+    if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; pid=; fi
+}
+cleanup() {
+    stop_vm
+    [[ -z $keydir ]] || rm -rf -- "$keydir"
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+keydir=$(mktemp -d /dev/shm/ami-sb.XXXXXXXX)
+cd "$work"
+# Extract only the expected three payloads of a trusted, locally built ISO.
+xorriso -osirrox on -indev "$iso" -extract /boot/vmlinuz "$work/linux" \
+    -extract /boot/initramfs "$work/base.img" -extract /ami/root.squashfs "$work/root.raw"
+for file in linux base.img root.raw; do
+    [[ -s $file && -f $file && ! -L $file ]] || die "bad ISO input $file"
+done
+size=$(stat -c %s root.raw)
+((size > 4096 && size % 512 == 0 && size <= 3221225472)) || die 'expected sector-aligned SquashFS up to 3 GiB'
+sha=$(sha256sum root.raw | cut -d' ' -f1)
+mkdir extra
+# This /init intentionally replaces the regular Live /init at unpack time.
+cat >extra/init <<'GUEST'
+#!/bin/busybox sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+bb=/bin/busybox
+mark() { printf '%s\n' "$1" > /dev/ttyS0; }
+fail() { mark "$1"; while :; do "$bb" sleep 3600; done; }
+"$bb" mkdir -p /dev /proc /sys /run /newroot
+"$bb" mount -t devtmpfs devtmpfs /dev
+"$bb" mount -t proc proc /proc
+"$bb" mount -t sysfs sysfs /sys
+"$bb" mount -t tmpfs -o size=65%,mode=0755 tmpfs /run
+"$bb" mkdir -p /run/vars /run/lower /run/upper /run/work
+for mod in efivarfs loop squashfs overlay virtio_pci virtio_blk; do
+    modprobe "$mod" 2>/dev/null || "$bb" modprobe "$mod" 2>/dev/null || true
+done
+"$bb" mount -t efivarfs -o ro efivarfs /run/vars || fail AMI_SB_NO_EFIVARS
+value() {
+    "$bb" od -An -t u1 -j 4 -N 1 "/run/vars/$1-8be4df61-93ca-11d2-aa0d-00e098032b8c" | "$bb" tr -d '[:space:]'
+}
+[ "$(value SecureBoot)" = 1 ] && [ "$(value SetupMode)" = 0 ] || fail AMI_SB_NOT_ENFORCING
+"$bb" umount /run/vars
+mark AMI_SB_ACTIVE
+for n in $("$bb" seq 1 30); do [ ! -b /dev/vda ] || break; "$bb" sleep 1; done
+[ -b /dev/vda ] || fail AMI_SB_NO_DISK
+[ "$("$bb" cat /sys/class/block/vda/size)" = '@SECTORS@' ] || fail AMI_SB_BAD_LENGTH
+"$bb" dd if=/dev/vda of=/run/root.raw bs=1048576 || fail AMI_SB_COPY_FAILED
+actual=$("$bb" sha256sum /run/root.raw) || fail AMI_SB_HASH_FAILED
+[ "$actual" = '@HASH@  /run/root.raw' ] || fail AMI_SB_ROOT_REJECTED
+mark AMI_SB_ROOT_OK
+"$bb" mount -t squashfs -o loop,ro /run/root.raw /run/lower || fail AMI_SB_MOUNT_FAILED
+"$bb" mount -t overlay -o lowerdir=/run/lower,upperdir=/run/upper,workdir=/run/work overlay /newroot || fail AMI_SB_OVERLAY_FAILED
+for d in dev proc sys run; do
+    "$bb" mkdir -p "/newroot/$d"
+    "$bb" mount --move "/$d" "/newroot/$d"
+done
+exec "$bb" switch_root /newroot /sbin/init
+GUEST
+sed -i "s/@HASH@/$sha/g;s/@SECTORS@/$((size/512))/g" extra/init
+chmod 0755 extra/init
+sh -n extra/init
+(cd extra && printf 'init\n' | cpio --quiet -o -H newc --owner=0:0) >verify.cpio
+printf 'ID=amios\nNAME="Ami OS laboratory"\n' >os-release
+"$ukify" build --config=/dev/null --stub="$stub" --linux=linux --os-release=@os-release \
+    --initrd=base.img --initrd=verify.cpio --cmdline='net.ifnames=0 console=tty0 console=ttyS0,115200n8' \
+    --output=unsigned.efi
+# PK, KEK and db are independent. The untrusted test certificate never enters db.
+for key in pk kek db untrusted; do
+    openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 1 -subj "/CN=Ami lab $key/" \
+        -keyout "$keydir/$key.key" -out "$keydir/$key.crt" >/dev/null 2>&1
+done
+guid=$(cat /proc/sys/kernel/random/uuid)
+virt-fw-vars -i "$vars" -o base.fd --no-microsoft --microsoft-kek none --sb \
+    --set-pk "$guid" "$keydir/pk.crt" --add-kek "$guid" "$keydir/kek.crt" --add-db "$guid" "$keydir/db.crt"
+for key in db untrusted; do
+    sbsign --key "$keydir/$key.key" --cert "$keydir/$key.crt" --output "$key.efi" unsigned.efi
+    sbverify --cert "$keydir/$key.crt" "$key.efi"
+done
+if sbverify --cert "$keydir/db.crt" untrusted.efi >/dev/null 2>&1; then die 'untrusted binary accepted by db cert'; fi
+rm -rf -- "$keydir"; keydir=
+cp --reflink=auto root.raw tampered.raw
+# SquashFS starts with 'hsqs'. Flip exactly one byte in the disposable copy.
+printf '\x00' | dd of=tampered.raw bs=1 count=1 conv=notrunc status=none
+[[ $(sha256sum tampered.raw | cut -d' ' -f1) != "$sha" ]] || die 'negative test preparation failed'
+run_case() {
+    local which=$1 signer=$2 disk=$3 timeout=$4 log=$1.log
+    cp base.fd guest.fd
+    rm -f -- esp.img
+    truncate -s 256M esp.img
+    mkfs.fat -F 32 esp.img >/dev/null
+    mmd -i esp.img ::/EFI ::/EFI/BOOT
+    mcopy -i esp.img "$signer.efi" ::/EFI/BOOT/BOOTX64.EFI
+    : >"$log"
+    qemu-system-x86_64 -machine q35,smm=on,accel=tcg -cpu max -smp 2 -m 8192 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive "if=pflash,unit=0,format=raw,readonly=on,file=$code" \
+        -drive if=pflash,unit=1,format=raw,file=guest.fd \
+        -drive if=none,id=esp,format=raw,file=esp.img -device ide-hd,drive=esp,bootindex=1 \
+        -drive "if=none,id=system,format=raw,readonly=on,file=$disk" \
+        -device virtio-blk-pci,drive=system -boot strict=on -display none -vga virtio -monitor none \
+        -serial "file:$log" -nic "user,restrict=on,model=virtio-net-pci" -no-reboot &
+    pid=$!
+    for ((i=0;i<timeout;i++)); do
+        case "$which" in
+            good)
+                if grep -Fq AMI_SB_ACTIVE "$log" && grep -Fq AMI_SB_ROOT_OK "$log" &&
+                   grep -Fq "AMI_BOOT_OK edition=$edition version=" "$log"; then
+                    stop_vm; printf 'PASS: signed UKI, verified root, %s\n' "$edition"; return
+                fi ;;
+            badroot)
+                if grep -Eq 'AMI_SB_ROOT_OK|AMI_BOOT_OK' "$log"; then die 'guest accepted modified root'; fi
+                if grep -Fq AMI_SB_ACTIVE "$log" && grep -Fq AMI_SB_ROOT_REJECTED "$log"; then
+                    stop_vm; echo 'PASS: altered root rejected'; return
+                fi ;;
+            badkey)
+                if grep -Eq 'AMI_SB_|AMI_BOOT_OK' "$log"; then die 'untrusted UKI executed'; fi
+                if grep -Eiq 'BdsDxe:.*(Security Violation|Access Denied)' "$log"; then
+                    stop_vm; echo 'PASS: firmware denied UKI signed by other key'; return
+                fi ;;
+        esac
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+    done
+    stop_vm
+    tail -n 50 "$log" >&2
+    die "$which: required evidence missing; timeout is not proof"
+}
+run_case good db root.raw 480
+run_case badroot db tampered.raw 240
+run_case badkey untrusted root.raw 150
+echo 'AMI_SECURE_BOOT_LAB_OK'
