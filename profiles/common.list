@@ -3,6 +3,7 @@ alpine-keys
 ca-certificates
 iproute2
 linux-lts
+linux-firmware-none
 mkinitfs
 nano
 tzdata

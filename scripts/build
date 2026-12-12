@@ -108,13 +108,17 @@ kernels=("$root"/lib/modules/*)
 (( ${#kernels[@]} == 1 )) || { echo 'Expected exactly one kernel.' >&2; exit 1; }
 kernel="${kernels[0]##*/}"
 chroot "$root" mkinitfs -i /.ami-live-init \
-    -F 'base ata scsi usb virtio nvme ami' -o /boot/initramfs-ami "$kernel"
+    -F 'base ata scsi usb virtio nvme cdrom squashfs ami' -o /boot/initramfs-ami "$kernel"
 cp "$root/boot/vmlinuz-lts" "$iso/boot/vmlinuz"
 mv "$root/boot/initramfs-ami" "$iso/boot/initramfs"
 rm "$root/.ami-live-init"
 rm -f "$root/etc/resolv.conf"
 name="ami-os-$version-$edition-x86_64"
 chroot "$root" apk info -vv | LC_ALL=C sort > "$project/dist/$name.packages.txt"
+if grep '^linux-firmware-' "$project/dist/$name.packages.txt" | grep -qv '^linux-firmware-none-'; then
+    echo 'Unexpected firmware packages in the VM image.' >&2
+    exit 1
+fi
 cat > "$iso/boot/grub/grub.cfg" <<GRUB
 set default=0
 set timeout=3
@@ -125,7 +129,7 @@ menuentry 'Ami OS $label $version (Live)' {
 GRUB
 cleanup
 trap - EXIT
-mksquashfs "$root" "$iso/ami/root.squashfs" -noappend -comp zstd
+mksquashfs "$root" "$iso/ami/root.squashfs" -noappend -comp zstd -processors 2
 grub-mkrescue -o "$project/dist/$name.iso" "$iso" -- -volid "AMI_OS_${edition^^}"
 (cd "$project/dist"; sha256sum "$name.iso" "$name.packages.txt" > "$name.SHA256SUMS")
 printf 'ISO ready: %s/dist/%s.iso\n' "$project" "$name"

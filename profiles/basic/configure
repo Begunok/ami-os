@@ -28,6 +28,8 @@ done
 for service in udev udev-trigger udev-settle; do
     rc-update add "$service" sysinit
 done
+rc-update add cgroups boot
+rc-update add localmount boot
 for service in udev-postmount dbus elogind lightdm; do
     rc-update add "$service" default
 done

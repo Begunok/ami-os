@@ -12,6 +12,7 @@ start() {
     [ "$(uname -m)" = x86_64 ] || return 1
     [ "$(findmnt -n -o FSTYPE /)" = overlay ] || return 1
     ! apk info -e openssh-server >/dev/null 2>&1 || return 1
+    ! apk info -e dropbear >/dev/null 2>&1 || return 1
     case "$AMI_EDITION" in
       basic|business)
         [ -x /usr/bin/xfce4-session ] || return 1

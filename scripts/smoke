@@ -13,7 +13,7 @@ firmware=${3:-bios}
 [[ -s "$iso" ]] || { echo 'ISO not found or empty' >&2; exit 1; }
 log=$(mktemp "${TMPDIR:-/tmp}/ami-smoke.XXXXXXXX")
 qemu=${QEMU_SYSTEM:-qemu-system-x86_64}
-args=(-machine q35 -cpu max -m 3072 -smp 2 -boot d -cdrom "$iso" -display none
+args=(-machine q35 -cpu max -m 4096 -smp 2 -boot d -cdrom "$iso" -display none
       -nic "user,restrict=on,model=virtio-net-pci" -serial "file:$log" -monitor none -no-reboot)
 case "$firmware" in
     bios) ;;
