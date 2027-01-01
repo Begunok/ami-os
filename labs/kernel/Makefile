@@ -16,6 +16,8 @@ ami-kernel.elf: boot.o kernel.o linker.ld
 test: ami-kernel.elf
 	timeout 20 qemu-system-i386 -kernel ami-kernel.elf -display none -serial stdio -no-reboot > serial.log || true
 	grep -q AMI_KERNEL_OK serial.log
+	grep -q AMI_EXC_OK serial.log
+	grep -q AMI_PMM_OK serial.log
 	grep -q AMI_TIMER_OK serial.log
 
 clean:
